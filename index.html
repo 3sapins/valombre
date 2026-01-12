@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Seigneur de Valombre - Simulation Féodale</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --parchment: #f4e4c1;
+            --parchment-dark: #e8d4a8;
+            --ink: #2c1810;
+            --ink-light: #5c4030;
+            --gold: #c9a227;
+            --gold-dark: #8b6914;
+            --blood: #8b0000;
+            --forest: #2d4a2d;
+            --stone: #6b6b6b;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Crimson Text', Georgia, serif;
+            background: var(--ink);
+            color: var(--ink);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Texture de fond parchemin */
+        .game-container {
+            min-height: 100vh;
+            background: 
+                url("data:image/svg+xml,%3Csvg viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.08'/%3E%3C/svg%3E"),
+                linear-gradient(135deg, var(--parchment) 0%, var(--parchment-dark) 50%, var(--parchment) 100%);
+            padding: 20px;
+        }
+
+        /* En-tête du jeu */
+        .game-header {
+            text-align: center;
+            padding: 30px 20px;
+            border-bottom: 3px double var(--ink);
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .game-header::before,
+        .game-header::after {
+            content: "⚜";
+            font-size: 24px;
+            color: var(--gold-dark);
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+
+        .game-header::before { left: 20px; }
+        .game-header::after { right: 20px; }
+
+        .game-title {
+            font-family: 'Cinzel', serif;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 700;
+            color: var(--ink);
+            text-shadow: 2px 2px 0 var(--gold);
+            letter-spacing: 0.1em;
+            margin-bottom: 10px;
+        }
+
+        .game-subtitle {
+            font-style: italic;
+            font-size: 1.2rem;
+            color: var(--ink-light);
+        }
+
+        /* Panneau principal */
+        .main-panel {
+            max-width: 900px;
+            margin: 0 auto;
+            background: 
+                linear-gradient(to bottom, rgba(255,255,255,0.3) 0%, transparent 5%),
+                var(--parchment);
+            border: 4px solid var(--ink);
+            border-radius: 5px;
+            box-shadow: 
+                inset 0 0 30px rgba(0,0,0,0.1),
+                8px 8px 0 rgba(0,0,0,0.3);
+            padding: 30px;
+            position: relative;
+        }
+
+        .main-panel::before {
+            content: "";
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            bottom: 10px;
+            border: 1px solid var(--ink-light);
+            pointer-events: none;
+        }
+
+        /* Jauges de statut */
+        .status-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 5px;
+        }
+
+        .stat {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-family: 'Cinzel', serif;
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .stat-icon {
+            font-size: 1.2rem;
+        }
+
+        .stat-bar-container {
+            background: var(--ink);
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .stat-bar {
+            height: 100%;
+            transition: width 0.5s ease, background 0.3s ease;
+            position: relative;
+        }
+
+        .stat-bar::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 50%;
+            background: linear-gradient(to bottom, rgba(255,255,255,0.3), transparent);
+        }
+
+        .stat-loyalty .stat-bar { background: linear-gradient(90deg, var(--blood), #c41e3a); }
+        .stat-prosperity .stat-bar { background: linear-gradient(90deg, var(--gold-dark), var(--gold)); }
+        .stat-order .stat-bar { background: linear-gradient(90deg, var(--forest), #4a7c4a); }
+
+        .stat-value {
+            font-weight: 600;
+            margin-top: 5px;
+            font-size: 0.9rem;
+        }
+
+        /* Informations du joueur */
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px 20px;
+            background: var(--ink);
+            color: var(--parchment);
+            margin-bottom: 25px;
+            border-radius: 5px;
+        }
+
+        .player-name {
+            font-family: 'Cinzel', serif;
+            font-size: 1.3rem;
+        }
+
+        .year-display {
+            font-family: 'Cinzel', serif;
+            font-size: 1.1rem;
+        }
+
+        .year-display span {
+            color: var(--gold);
+        }
+
+        /* Zone de narration */
+        .narrative-box {
+            background: rgba(255,255,255,0.5);
+            border-left: 4px solid var(--gold-dark);
+            padding: 25px;
+            margin-bottom: 25px;
+            font-size: 1.15rem;
+            line-height: 1.8;
+            position: relative;
+        }
+
+        .narrative-box::first-letter {
+            font-family: 'Cinzel', serif;
+            font-size: 3rem;
+            float: left;
+            line-height: 1;
+            margin-right: 10px;
+            color: var(--blood);
+        }
+
+        .narrative-title {
+            font-family: 'Cinzel', serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+            color: var(--ink);
+            border-bottom: 2px solid var(--gold);
+            padding-bottom: 10px;
+        }
+
+        /* Boutons de choix */
+        .choices-container {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .choice-btn {
+            font-family: 'Crimson Text', serif;
+            font-size: 1.1rem;
+            padding: 18px 25px;
+            background: linear-gradient(to bottom, var(--parchment), var(--parchment-dark));
+            border: 2px solid var(--ink);
+            color: var(--ink);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: left;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .choice-btn::before {
+            content: "▸";
+            margin-right: 15px;
+            color: var(--gold-dark);
+            font-weight: bold;
+        }
+
+        .choice-btn:hover {
+            background: var(--ink);
+            color: var(--parchment);
+            transform: translateX(10px);
+            box-shadow: 4px 4px 0 var(--gold-dark);
+        }
+
+        .choice-btn:hover::before {
+            color: var(--gold);
+        }
+
+        .choice-btn:active {
+            transform: translateX(10px) translateY(2px);
+            box-shadow: 2px 2px 0 var(--gold-dark);
+        }
+
+        /* Écran de démarrage */
+        .start-screen {
+            text-align: center;
+            padding: 40px;
+        }
+
+        .start-screen .crest {
+            font-size: 80px;
+            margin-bottom: 20px;
+            animation: float 3s ease-in-out infinite;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-10px); }
+        }
+
+        .start-screen p {
+            font-size: 1.15rem;
+            line-height: 1.8;
+            margin-bottom: 30px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .start-btn {
+            font-family: 'Cinzel', serif;
+            font-size: 1.3rem;
+            padding: 20px 50px;
+            background: var(--ink);
+            color: var(--gold);
+            border: 3px solid var(--gold);
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+        }
+
+        .start-btn:hover {
+            background: var(--gold);
+            color: var(--ink);
+            box-shadow: 0 0 20px rgba(201, 162, 39, 0.5);
+        }
+
+        /* Écran de création de personnage */
+        .character-creation input {
+            font-family: 'Cinzel', serif;
+            font-size: 1.2rem;
+            padding: 15px 20px;
+            width: 100%;
+            max-width: 400px;
+            border: 2px solid var(--ink);
+            background: var(--parchment);
+            color: var(--ink);
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .character-creation input:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 10px rgba(201, 162, 39, 0.3);
+        }
+
+        /* Pyramide féodale interactive */
+        .pyramid-container {
+            margin: 30px 0;
+            text-align: center;
+        }
+
+        .pyramid {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .pyramid-level {
+            padding: 12px 20px;
+            color: var(--parchment);
+            font-family: 'Cinzel', serif;
+            font-size: 0.95rem;
+            text-align: center;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .pyramid-level.roi { 
+            background: var(--blood); 
+            width: 30%;
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+            padding-top: 25px;
+        }
+        .pyramid-level.seigneurs { 
+            background: var(--gold-dark); 
+            width: 50%;
+        }
+        .pyramid-level.vassaux { 
+            background: var(--forest); 
+            width: 70%;
+        }
+        .pyramid-level.paysans { 
+            background: var(--stone); 
+            width: 90%;
+        }
+
+        .pyramid-level.active {
+            box-shadow: 0 0 15px currentColor;
+            transform: scale(1.05);
+        }
+
+        .pyramid-level.vassaux.active {
+            box-shadow: 0 0 15px var(--gold);
+            border: 2px solid var(--gold);
+        }
+
+        /* Encadré d'information */
+        .info-box {
+            background: rgba(45, 74, 45, 0.1);
+            border: 2px solid var(--forest);
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 5px;
+        }
+
+        .info-box h3 {
+            font-family: 'Cinzel', serif;
+            color: var(--forest);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .info-box p {
+            line-height: 1.7;
+        }
+
+        /* Écran de fin */
+        .end-screen {
+            text-align: center;
+        }
+
+        .end-screen h2 {
+            font-family: 'Cinzel', serif;
+            font-size: 2rem;
+            margin-bottom: 20px;
+        }
+
+        .final-stats {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .final-stat {
+            padding: 20px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 5px;
+        }
+
+        .final-stat .value {
+            font-family: 'Cinzel', serif;
+            font-size: 2.5rem;
+            color: var(--gold-dark);
+        }
+
+        .final-stat .label {
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        /* Quiz final */
+        .quiz-section {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid var(--ink);
+        }
+
+        .quiz-question {
+            font-size: 1.1rem;
+            margin-bottom: 15px;
+            font-weight: 600;
+        }
+
+        .quiz-answers {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .quiz-answer {
+            padding: 12px 20px;
+            background: var(--parchment);
+            border: 2px solid var(--ink-light);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: left;
+        }
+
+        .quiz-answer:hover {
+            background: var(--ink);
+            color: var(--parchment);
+        }
+
+        .quiz-answer.correct {
+            background: var(--forest);
+            color: var(--parchment);
+            border-color: var(--forest);
+        }
+
+        .quiz-answer.incorrect {
+            background: var(--blood);
+            color: var(--parchment);
+            border-color: var(--blood);
+        }
+
+        .quiz-feedback {
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 5px;
+            display: none;
+        }
+
+        .quiz-progress {
+            text-align: center;
+            font-family: 'Cinzel', serif;
+            font-size: 0.9rem;
+            color: var(--ink-light);
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .quiz-timer {
+            margin-top: 20px;
+            text-align: center;
+            display: none;
+        }
+
+        .timer-text {
+            font-size: 0.95rem;
+            color: var(--ink-light);
+            font-style: italic;
+        }
+
+        .timer-bar {
+            margin-top: 10px;
+            height: 6px;
+            background: rgba(0,0,0,0.1);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .timer-progress {
+            height: 100%;
+            background: linear-gradient(90deg, var(--gold-dark), var(--gold));
+            transition: width 1s linear;
+            border-radius: 3px;
+        }
+
+        /* Affichage des conséquences après choix */
+        .consequences-reveal {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+            padding: 15px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 5px;
+            justify-content: center;
+        }
+
+        .consequence-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-family: 'Cinzel', serif;
+            font-size: 0.9rem;
+        }
+
+        .consequence-item.positive {
+            background: rgba(45, 74, 45, 0.2);
+            color: var(--forest);
+            border: 1px solid var(--forest);
+        }
+
+        .consequence-item.negative {
+            background: rgba(139, 0, 0, 0.2);
+            color: var(--blood);
+            border: 1px solid var(--blood);
+        }
+
+        .consequence-item.neutral {
+            background: rgba(0, 0, 0, 0.1);
+            color: var(--ink);
+            border: 1px solid var(--ink-light);
+        }
+
+        /* Animation d'apparition */
+        .fade-in {
+            animation: fadeIn 0.5s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .game-header::before,
+            .game-header::after {
+                display: none;
+            }
+
+            .player-info {
+                flex-direction: column;
+                gap: 10px;
+                text-align: center;
+            }
+
+            .pyramid-level {
+                font-size: 0.8rem;
+                padding: 10px 15px;
+            }
+
+            .final-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Scène de l'hommage */
+        .ceremony-scene {
+            text-align: center;
+            padding: 20px;
+        }
+
+        .ceremony-illustration {
+            font-size: 60px;
+            margin-bottom: 20px;
+        }
+
+        .ceremony-step {
+            background: rgba(139, 0, 0, 0.1);
+            border-left: 4px solid var(--blood);
+            padding: 15px 20px;
+            margin: 15px 0;
+            text-align: left;
+        }
+
+        .ceremony-step strong {
+            color: var(--blood);
+            font-family: 'Cinzel', serif;
+        }
+
+        /* Notifications */
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 25px;
+            background: var(--ink);
+            color: var(--parchment);
+            border-left: 4px solid var(--gold);
+            box-shadow: 5px 5px 0 rgba(0,0,0,0.3);
+            animation: slideIn 0.5s ease, fadeOut 0.5s ease 2.5s forwards;
+            z-index: 1000;
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        @keyframes fadeOut {
+            to { opacity: 0; transform: translateY(-20px); }
+        }
+
+        /* Conséquences visuelles */
+        .consequence {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 3px;
+            font-size: 0.9rem;
+            margin-left: 10px;
+        }
+
+        .consequence.positive {
+            background: rgba(45, 74, 45, 0.2);
+            color: var(--forest);
+        }
+
+        .consequence.negative {
+            background: rgba(139, 0, 0, 0.2);
+            color: var(--blood);
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <header class="game-header">
+            <h1 class="game-title">Seigneur de Valombre</h1>
+            <p class="game-subtitle">Une simulation féodale interactive</p>
+        </header>
+
+        <main class="main-panel" id="game-panel">
+            <!-- Le contenu du jeu sera injecté ici -->
+        </main>
+    </div>
+
+    <script>
+        // État du jeu
+        const gameState = {
+            playerName: "",
+            year: 1150,
+            loyalty: 70,      // Loyauté envers le suzerain
+            prosperity: 50,   // Prospérité du fief
+            order: 60,        // Ordre parmi les paysans
+            currentScene: "start",
+            eventsCompleted: [],
+            knowledge: {
+                vassalite: false,
+                obligations: false,
+                seigneurie: false,
+                troisOrdres: false
+            }
+        };
+
+        // Contenu pédagogique intégré aux scènes
+        const scenes = {
+            start: {
+                render: () => `
+                    <div class="start-screen fade-in">
+                        <div class="crest">🏰</div>
+                        <h2 style="font-family: 'Cinzel', serif; font-size: 1.8rem; margin-bottom: 20px;">Bienvenue, futur seigneur</h2>
+                        <p>L'an de grâce 1150, votre père vient de rendre l'âme. Vous héritez du modeste fief de <strong>Valombre</strong>, niché dans une vallée fertile.</p>
+                        <p>Mais avant de régner, vous devez prêter <strong>hommage</strong> à votre suzerain, le Comte de Hautfort. Saurez-vous maintenir l'équilibre entre vos devoirs de vassal, la prospérité de vos terres et la paix parmi vos paysans ?</p>
+                        <button class="start-btn" onclick="goToScene('createCharacter')">Commencer l'aventure</button>
+                    </div>
+                `
+            },
+
+            createCharacter: {
+                render: () => `
+                    <div class="character-creation fade-in" style="text-align: center;">
+                        <h2 style="font-family: 'Cinzel', serif; margin-bottom: 30px;">Quel est votre nom, noble héritier ?</h2>
+                        <input type="text" id="playerNameInput" placeholder="Entrez votre nom" maxlength="20">
+                        <br><br>
+                        <button class="start-btn" onclick="setPlayerName()">Confirmer</button>
+                    </div>
+                `
+            },
+
+            pyramidIntro: {
+                render: () => `
+                    <div class="fade-in">
+                        <div class="narrative-box">
+                            <div class="narrative-title">📜 La société féodale</div>
+                            Avant de prêter serment, il vous faut comprendre votre place dans l'ordre du monde. La société médiévale est organisée comme une pyramide où chacun a un rôle précis à jouer.
+                        </div>
+
+                        <div class="pyramid-container">
+                            <div class="pyramid">
+                                <div class="pyramid-level roi">👑 Le Roi</div>
+                                <div class="pyramid-level seigneurs">🏰 Les Grands Seigneurs</div>
+                                <div class="pyramid-level vassaux active">⚔️ Les Vassaux (vous)</div>
+                                <div class="pyramid-level paysans">🌾 Les Paysans</div>
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <h3>📖 Les trois ordres</h3>
+                            <p>La société médiévale se divise en trois ordres : <strong>ceux qui prient</strong> (le clergé), <strong>ceux qui combattent</strong> (la noblesse) et <strong>ceux qui travaillent</strong> (les paysans). En tant que noble, votre devoir est de protéger les autres ordres par les armes.</p>
+                        </div>
+
+                        <div class="choices-container">
+                            <button class="choice-btn" onclick="learnTroisOrdres()">J'ai compris ma place dans la pyramide féodale</button>
+                        </div>
+                    </div>
+                `
+            },
+
+            hommageIntro: {
+                render: () => `
+                    <div class="fade-in">
+                        <div class="narrative-box">
+                            <div class="narrative-title">🤝 La cérémonie de l'hommage</div>
+                            Le jour est venu de vous rendre au château du Comte de Hautfort pour accomplir le rituel de l'hommage. Cette cérémonie sacrée scellera votre lien de vassalité et vous donnera le droit de gouverner Valombre.
+                        </div>
+
+                        <div class="ceremony-scene">
+                            <div class="ceremony-illustration">🏰⚔️👑</div>
+                            
+                            <div class="ceremony-step">
+                                <strong>Étape 1 - L'immixtio manuum</strong><br>
+                                Vous vous agenouillez et placez vos mains jointes dans celles du Comte. Ce geste symbolise votre soumission volontaire.
+                            </div>
+
+                            <div class="ceremony-step">
+                                <strong>Étape 2 - Le serment de fidélité</strong><br>
+                                Vous jurez sur les reliques de servir loyalement votre suzerain, de lui porter aide et conseil.
+                            </div>
+
+                            <div class="ceremony-step">
+                                <strong>Étape 3 - Le baiser de paix</strong><br>
+                                Le Comte vous relève et vous donne l'accolade, scellant ainsi le contrat vassalique.
+                            </div>
+
+                            <div class="ceremony-step">
+                                <strong>Étape 4 - L'investiture</strong><br>
+                                Le Comte vous remet une motte de terre symbolisant votre fief : Valombre est désormais vôtre !
+                            </div>
+                        </div>
+
+                        <div class="info-box">
+                            <h3>📖 Qu'est-ce que la vassalité ?</h3>
+                            <p>La vassalité est un <strong>contrat réciproque</strong> entre deux nobles. Le vassal jure fidélité et doit l'<strong>aide militaire</strong> (l'ost) et le <strong>conseil</strong> à son suzerain. En échange, le suzerain lui confie un <strong>fief</strong> (des terres) et lui doit <strong>protection</strong>.</p>
+                        </div>
+
+                        <div class="choices-container">
+                            <button class="choice-btn" onclick="completeHommage()">Accomplir le rituel de l'hommage</button>
+                        </div>
+                    </div>
+                `
+            },
+
+            firstDecision: {
+                render: () => `
+                    <div class="fade-in">
+                        ${renderStatusBar()}
+                        ${renderPlayerInfo()}
+                        
+                        <div class="narrative-box">
+                            <div class="narrative-title">🏠 Votre fief vous attend</div>
+                            De retour à Valombre, vous découvrez votre domaine. Le château est modeste mais solide. Les terres s'étendent sur plusieurs lieues, cultivées par une centaine de familles paysannes. Votre intendant vous informe des premières décisions à prendre.
+                        </div>
+
+                        <div class="info-box">
+                            <h3>📖 La seigneurie</h3>
+                            <p>Votre fief se compose de la <strong>réserve</strong> (terres que vous exploitez directement) et des <strong>tenures</strong> (terres confiées aux paysans). En échange de leur tenure, les paysans vous doivent des <strong>corvées</strong> (travail gratuit sur la réserve), le <strong>cens</strong> (loyer) et diverses taxes. Vous possédez aussi les <strong>banalités</strong> : four, moulin et pressoir que tous doivent utiliser contre paiement.</p>
+                        </div>
+
+                        <div class="choices-container">
+                            <button class="choice-btn" onclick="goToScene('eventOst')">Inspecter les terres et rencontrer vos paysans</button>
+                        </div>
+                    </div>
+                `
+            },
+
+            eventOst: {
+                render: () => `
+                    <div class="fade-in">
+                        ${renderStatusBar()}
+                        ${renderPlayerInfo()}
+                        
+                        <div class="narrative-box">
+                            <div class="narrative-title">⚔️ L'appel à l'ost</div>
+                            Un messager arrive au galop, portant le sceau du Comte de Hautfort. Votre suzerain vous convoque à l'ost ! Le Duc voisin menace ses frontières et le Comte rassemble ses vassaux pour quarante jours de service militaire. C'est votre devoir... mais la moisson approche.
+                        </div>
+
+                        <div class="info-box">
+                            <h3>📖 Le service d'ost</h3>
+                            <p>L'<strong>ost</strong> est le service militaire que tout vassal doit à son suzerain, généralement limité à <strong>40 jours par an</strong>. Refuser de répondre à l'appel est une <strong>félonie</strong> qui peut entraîner la confiscation du fief. C'est l'obligation principale du vassal.</p>
+                        </div>
+
+                        <div class="choices-container">
+                            <button class="choice-btn" onclick="chooseOst('accept')">
+                                Répondre à l'appel immédiatement avec tous vos hommes
+                            </button>
+                            <button class="choice-btn" onclick="chooseOst('partial')">
+                                Envoyer la moitié de vos hommes et rester superviser la moisson
+                            </button>
+                            <button class="choice-btn" onclick="chooseOst('refuse')">
+                                Invoquer une maladie pour ne pas partir
+                            </button>
+                        </div>
+                    </div>
+                `
+            },
+
+            eventOstResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "accept") {
+                        text = "Vous avez honoré votre serment. Le Comte note votre loyauté et vous traite avec faveur lors du conseil de guerre. La campagne est victorieuse, mais à votre retour, une partie de la récolte a pourri faute de bras.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +20</div>
+                                <div class="consequence-item negative">💰 Prospérité -10</div>
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                            </div>`;
+                    } else if (result === "partial") {
+                        text = "Le Comte remarque votre absence et vous lance un regard glacial lors de la victoire. Cependant, vos greniers sont pleins et vos paysans reconnaissants.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">👑 Loyauté -10</div>
+                                <div class="consequence-item positive">💰 Prospérité +10</div>
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                            </div>`;
+                    } else {
+                        text = "Votre excuse n'a convaincu personne. Des rumeurs de félonie circulent. Le Comte vous fait savoir son mécontentement par un émissaire. Votre position est gravement fragilisée.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">👑 Loyauté -30</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 Les conséquences</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('eventJustice')">Continuer (An ${gameState.year + 1})</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventJustice: {
+                render: () => {
+                    gameState.year++;
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">⚖️ Rendre la justice</div>
+                                Deux paysans se disputent la propriété d'un bœuf. En tant que seigneur justicier, vous devez trancher. Martin affirme que le bœuf lui a été volé par Jacques. Jacques jure qu'il l'a acheté au marché. Aucun témoin. La foule attend votre verdict.
+                            </div>
+
+                            <div class="info-box">
+                                <h3>📖 La justice seigneuriale</h3>
+                                <p>Le seigneur possède le droit de <strong>basse justice</strong> (petits délits, conflits civils) ou de <strong>haute justice</strong> (crimes graves) selon son rang. Rendre la justice est à la fois un <strong>devoir</strong> et une source de <strong>revenus</strong> (amendes). Une justice équitable maintient l'ordre social.</p>
+                            </div>
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="chooseJustice('ordalie')">
+                                    Ordonner une ordalie (jugement de Dieu) - les deux hommes plongeront leur bras dans l'eau bouillante
+                                </button>
+                                <button class="choice-btn" onclick="chooseJustice('enquete')">
+                                    Mener une enquête approfondie dans le village
+                                </button>
+                                <button class="choice-btn" onclick="chooseJustice('partage')">
+                                    Couper la poire en deux : le bœuf sera partagé
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventJusticeResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "ordalie") {
+                        text = "L'ordalie a lieu. Martin, convaincu de son bon droit, plonge son bras sans hésiter. Ses brûlures guérissent bien : Dieu l'a innocenté ! Jacques est condamné à payer une amende. La foi en la justice divine reste forte.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                                <div class="consequence-item positive">👑 Loyauté +5</div>
+                            </div>`;
+                    } else if (result === "enquete") {
+                        text = "Votre enquête révèle que Jacques a bien acheté le bœuf... à un voleur ! Le vrai coupable est identifié et puni. Votre sagesse est louée par tout le village. Martin récupère son bien.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">⚖️ Ordre +15</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    } else {
+                        text = "Les deux hommes repartent mécontents. La solution a évité un conflit immédiat mais certains murmurent que le seigneur est faible. Le vrai voleur court toujours.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">⚖️ Ordre -10</div>
+                                <div class="consequence-item negative">👑 Loyauté -5</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 Le verdict</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('eventTaxe')">Continuer (An ${gameState.year + 1})</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventTaxe: {
+                render: () => {
+                    gameState.year++;
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">💰 L'aide féodale</div>
+                                Le Comte de Hautfort vous envoie une demande d'aide exceptionnelle : son fils aîné va être adoubé chevalier et les festivités coûtent cher. Il attend de ses vassaux une contribution financière. Mais l'hiver a été rude et vos réserves sont basses...
+                            </div>
+
+                            <div class="info-box">
+                                <h3>📖 Les aides féodales</h3>
+                                <p>Le vassal doit une <strong>aide financière</strong> à son suzerain en quatre occasions : l'adoubement du fils aîné, le mariage de la fille aînée, la rançon du seigneur capturé, et le départ en croisade. Ces aides sont <strong>obligatoires</strong> mais le montant peut être négocié.</p>
+                            </div>
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="chooseTaxe('generous')">
+                                    Payer généreusement, quitte à augmenter les taxes sur vos paysans
+                                </button>
+                                <button class="choice-btn" onclick="chooseTaxe('normal')">
+                                    Payer le minimum acceptable avec vos propres réserves
+                                </button>
+                                <button class="choice-btn" onclick="chooseTaxe('negotiate')">
+                                    Tenter de négocier un délai en invoquant l'hiver difficile
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventTaxeResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "generous") {
+                        text = "Votre générosité impressionne le Comte qui vous invite personnellement aux festivités. Mais dans vos villages, le mécontentement gronde face aux nouvelles taxes. Certains paysans parlent de s'enfuir vers d'autres terres...";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +15</div>
+                                <div class="consequence-item negative">⚖️ Ordre -15</div>
+                                <div class="consequence-item negative">💰 Prospérité -10</div>
+                            </div>`;
+                    } else if (result === "normal") {
+                        text = "Vous avez rempli votre devoir sans excès. Le Comte accepte votre contribution sans commentaire. Vos coffres sont plus légers mais votre honneur est sauf et vos paysans n'ont pas été pressurés.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +10</div>
+                                <div class="consequence-item negative">💰 Prospérité -5</div>
+                            </div>`;
+                    } else {
+                        text = "Le Comte fronce les sourcils à votre demande. Il accorde un court délai, mais son regard se durcit. Vous avez économisé quelques pièces, mais le Comte n'oubliera pas cette hésitation à remplir vos devoirs de vassal.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">👑 Loyauté -10</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 Les conséquences</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('eventRevolte')">Continuer (An ${gameState.year + 1})</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventRevolte: {
+                render: () => {
+                    gameState.year++;
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">🔥 Troubles dans le village</div>
+                                Des paysans refusent d'accomplir leurs corvées sur la réserve. Ils se plaignent que trois jours par semaine de travail gratuit, plus les taxes, plus l'obligation d'utiliser votre moulin payant, c'est trop. Quelques meneurs appellent à la révolte. La situation peut dégénérer.
+                            </div>
+
+                            <div class="info-box">
+                                <h3>📖 Les obligations paysannes</h3>
+                                <p>Les paysans (serfs ou vilains) doivent au seigneur : les <strong>corvées</strong> (travail gratuit), le <strong>cens</strong> (loyer de la tenure), la <strong>taille</strong> (impôt), le <strong>champart</strong> (part de récolte), et l'usage obligatoire des <strong>banalités</strong>. En échange, le seigneur leur doit <strong>protection</strong> et <strong>justice</strong>.</p>
+                            </div>
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="chooseRevolte('force')">
+                                    Faire un exemple : punir sévèrement les meneurs
+                                </button>
+                                <button class="choice-btn" onclick="chooseRevolte('negocier')">
+                                    Négocier : réduire les corvées de 3 à 2 jours par semaine
+                                </button>
+                                <button class="choice-btn" onclick="chooseRevolte('ignorer')">
+                                    Ignorer leurs plaintes : ils finiront par se calmer
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventRevolteResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "force") {
+                        text = "Les meneurs sont fouettés publiquement. Le calme revient... pour l'instant. Mais vous voyez la peur et la haine dans les yeux des villageois. Votre intendant vous conseille de dormir avec des gardes.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    } else if (result === "negocier") {
+                        text = "Votre geste de clémence surprend tout le monde. Les paysans, reconnaissants, travaillent avec plus d'ardeur sur les deux jours restants. Certains seigneurs voisins vous trouvent trop faible, mais vos terres sont en paix.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">⚖️ Ordre +15</div>
+                                <div class="consequence-item positive">👑 Loyauté +5</div>
+                                <div class="consequence-item negative">💰 Prospérité -5</div>
+                            </div>`;
+                    } else {
+                        text = "L'agitation s'amplifie. Une nuit, le feu prend dans vos granges. Accident ou vengeance ? Vous perdez une partie de vos réserves et devez faire appel à des hommes d'armes pour rétablir l'ordre.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">⚖️ Ordre -25</div>
+                                <div class="consequence-item negative">💰 Prospérité -15</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 Les conséquences</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('eventVoisin')">Continuer (An ${gameState.year + 1})</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventVoisin: {
+                render: () => {
+                    gameState.year++;
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">🗡️ Conflit territorial</div>
+                                Le Seigneur de Rochenoire, votre voisin, accuse vos paysans d'avoir défriché une partie de la forêt qui lui appartient. Il exige une compensation importante et menace de porter l'affaire devant le Comte. Or, cette forêt est une zone frontière dont les limites n'ont jamais été clairement définies...
+                            </div>
+
+                            <div class="info-box">
+                                <h3>📖 Les conflits entre seigneurs</h3>
+                                <p>Les querelles territoriales entre seigneurs étaient fréquentes au Moyen Âge. Elles pouvaient se régler par <strong>arbitrage du suzerain</strong>, par <strong>duel judiciaire</strong>, ou dégénérer en <strong>guerre privée</strong> (la faide). Le suzerain avait intérêt à maintenir la paix entre ses vassaux pour préserver sa propre puissance.</p>
+                            </div>
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="chooseVoisin('payer')">
+                                    Payer la compensation pour éviter le conflit
+                                </button>
+                                <button class="choice-btn" onclick="chooseVoisin('suzerain')">
+                                    Porter l'affaire devant le Comte et demander son arbitrage
+                                </button>
+                                <button class="choice-btn" onclick="chooseVoisin('defi')">
+                                    Défier le Seigneur de Rochenoire en duel pour régler l'affaire
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventVoisinResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "payer") {
+                        text = "Vous versez la compensation demandée. Le Seigneur de Rochenoire accepte l'or avec un sourire méprisant. Dans la région, on murmure que vous êtes faible et que l'on peut vous intimider. Mais la paix est préservée.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item negative">💰 Prospérité -15</div>
+                                <div class="consequence-item negative">👑 Loyauté -5</div>
+                            </div>`;
+                    } else if (result === "suzerain") {
+                        text = "Le Comte de Hautfort accepte d'arbitrer le conflit. Après examen des anciennes chartes, il tranche en votre faveur : la forêt vous appartient ! Votre respect des procédures féodales est remarqué, et Rochenoire doit ravaler sa fierté.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +15</div>
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    } else {
+                        text = "Le duel a lieu sous les yeux du Comte. Par la grâce de Dieu - ou votre habileté à l'épée - vous l'emportez ! Rochenoire, humilié, renonce à ses prétentions. Votre réputation de guerrier se répand, mais vous vous êtes fait un ennemi juré.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +5</div>
+                                <div class="consequence-item positive">⚖️ Ordre +10</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 L'issue du conflit</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('eventVisite')">Continuer (An ${gameState.year + 1})</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventVisite: {
+                render: () => {
+                    gameState.year++;
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">👑 La visite du suzerain</div>
+                                Grande nouvelle ! Le Comte de Hautfort annonce sa venue à Valombre pour inspecter son fief et recevoir votre conseil. C'est un honneur... et une épreuve. Vous devez l'héberger dignement avec toute sa suite pendant plusieurs jours. Comment allez-vous préparer cette visite ?
+                            </div>
+
+                            <div class="info-box">
+                                <h3>📖 Le devoir de conseil et d'hébergement</h3>
+                                <p>Outre l'aide militaire et financière, le vassal doit le <strong>conseil</strong> (consilium) à son suzerain : participer à sa cour, donner son avis sur les décisions importantes. Il doit aussi l'<strong>héberger</strong> lors de ses déplacements. Ces visites permettaient au suzerain de <strong>contrôler ses vassaux</strong> et de maintenir le lien personnel de la vassalité.</p>
+                            </div>
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="chooseVisite('fastueux')">
+                                    Organiser des festivités somptueuses : banquet, chasse, tournoi
+                                </button>
+                                <button class="choice-btn" onclick="chooseVisite('sobre')">
+                                    Offrir un accueil digne mais sobre, montrer la bonne gestion du fief
+                                </button>
+                                <button class="choice-btn" onclick="chooseVisite('conseil')">
+                                    Préparer un conseil stratégique sur les affaires de la région
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            eventVisiteResult: {
+                render: () => {
+                    const result = gameState.lastChoice;
+                    let text = "";
+                    let consequences = "";
+                    if (result === "fastueux") {
+                        text = "Le Comte est impressionné par votre hospitalité. Les festivités sont mémorables et il repart de bonne humeur. Cependant, les dépenses ont été considérables et vos réserves sont au plus bas. Vos paysans ont dû fournir un effort supplémentaire pour nourrir tous ces invités.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +10</div>
+                                <div class="consequence-item negative">💰 Prospérité -20</div>
+                                <div class="consequence-item negative">⚖️ Ordre -10</div>
+                            </div>`;
+                    } else if (result === "sobre") {
+                        text = "Le Comte apprécie votre gestion rigoureuse. En inspectant vos terres bien entretenues et vos paysans en bonne santé, il vous complimente sur votre sagesse. Il vous confie même qu'il aimerait que d'autres vassaux suivent votre exemple.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +10</div>
+                                <div class="consequence-item positive">💰 Prospérité +5</div>
+                                <div class="consequence-item positive">⚖️ Ordre +10</div>
+                            </div>`;
+                    } else {
+                        text = "Votre analyse détaillée des enjeux régionaux impressionne le Comte. Il vous écoute attentivement et suit plusieurs de vos conseils. À son départ, il vous nomme membre de son conseil restreint ! Votre influence politique grandit considérablement.";
+                        consequences = `
+                            <div class="consequences-reveal">
+                                <div class="consequence-item positive">👑 Loyauté +20</div>
+                                <div class="consequence-item positive">⚖️ Ordre +5</div>
+                            </div>`;
+                    }
+                    return `
+                        <div class="fade-in">
+                            ${renderStatusBar()}
+                            ${renderPlayerInfo()}
+                            
+                            <div class="narrative-box">
+                                <div class="narrative-title">📜 Le départ du Comte</div>
+                                ${text}
+                            </div>
+                            ${consequences}
+
+                            <div class="choices-container">
+                                <button class="choice-btn" onclick="goToScene('ending')">Voir le bilan de votre règne</button>
+                            </div>
+                        </div>
+                    `;
+                }
+            },
+
+            ending: {
+                render: () => {
+                    let title = "";
+                    let description = "";
+                    const avgScore = (gameState.loyalty + gameState.prosperity + gameState.order) / 3;
+
+                    if (avgScore >= 70) {
+                        title = "Un seigneur exemplaire";
+                        description = "Vous avez su maintenir l'équilibre délicat de la société féodale. Votre suzerain vous respecte, vos terres prospèrent et vos paysans vivent en paix. Votre nom sera honoré par vos descendants.";
+                    } else if (avgScore >= 50) {
+                        title = "Un seigneur ordinaire";
+                        description = "Votre règne a connu des hauts et des bas, comme tant d'autres. Vous avez fait de votre mieux dans un système où chaque décision a des conséquences. Valombre survivra.";
+                    } else {
+                        title = "Un équilibre fragile";
+                        description = "Les tensions sont vives autour de vous. Entre un suzerain mécontent, des coffres vides et des paysans agités, votre position est précaire. Le système féodal est impitoyable envers ceux qui échouent à maintenir l'équilibre.";
+                    }
+
+                    return `
+                        <div class="end-screen fade-in">
+                            <h2>📜 Bilan : ${title}</h2>
+                            <p style="font-size: 1.1rem; max-width: 600px; margin: 0 auto 30px;">${description}</p>
+
+                            <div class="final-stats">
+                                <div class="final-stat">
+                                    <div class="value">${gameState.loyalty}%</div>
+                                    <div class="label">Loyauté</div>
+                                </div>
+                                <div class="final-stat">
+                                    <div class="value">${gameState.prosperity}%</div>
+                                    <div class="label">Prospérité</div>
+                                </div>
+                                <div class="final-stat">
+                                    <div class="value">${gameState.order}%</div>
+                                    <div class="label">Ordre</div>
+                                </div>
+                            </div>
+
+                            <div class="quiz-section">
+                                <h3 style="font-family: 'Cinzel', serif; margin-bottom: 20px;">🎓 Vérifions ce que vous avez appris</h3>
+                                <div id="quiz-container"></div>
+                            </div>
+                        </div>
+                    `;
+                },
+                onEnter: () => {
+                    setTimeout(startQuiz, 100);
+                }
+            }
+        };
+
+        // Questions du quiz final (12 questions, 6 seront tirées au sort)
+        const allQuizQuestions = [
+            {
+                question: "Qu'est-ce que l'hommage dans le système féodal ?",
+                answers: [
+                    { text: "Un impôt payé au roi", correct: false },
+                    { text: "Une cérémonie où le vassal jure fidélité à son suzerain", correct: true },
+                    { text: "Une fête religieuse", correct: false },
+                    { text: "Un type de punition", correct: false }
+                ],
+                explanation: "L'hommage est la cérémonie par laquelle un vassal reconnaît son suzerain et lui jure fidélité. Elle comprend l'immixtio manuum (mains jointes), le serment et le baiser de paix."
+            },
+            {
+                question: "Quelle est l'obligation militaire principale du vassal ?",
+                answers: [
+                    { text: "Payer des mercenaires", correct: false },
+                    { text: "Construire des châteaux", correct: false },
+                    { text: "Le service d'ost (environ 40 jours par an)", correct: true },
+                    { text: "Former les paysans au combat", correct: false }
+                ],
+                explanation: "L'ost est le service militaire dû par le vassal à son suzerain, généralement limité à 40 jours par an. Refuser de répondre à l'appel est une félonie grave."
+            },
+            {
+                question: "Qu'est-ce qu'une banalité ?",
+                answers: [
+                    { text: "Une chose sans importance", correct: false },
+                    { text: "Un équipement (four, moulin) que les paysans doivent utiliser contre paiement", correct: true },
+                    { text: "Une corvée agricole", correct: false },
+                    { text: "Un type d'impôt royal", correct: false }
+                ],
+                explanation: "Les banalités sont des équipements (four banal, moulin banal, pressoir) que le seigneur possède et que les paysans sont obligés d'utiliser moyennant paiement."
+            },
+            {
+                question: "Comment s'appelle le contrat réciproque entre seigneur et vassal ?",
+                answers: [
+                    { text: "La corvée", correct: false },
+                    { text: "La vassalité", correct: true },
+                    { text: "La taille", correct: false },
+                    { text: "Le champart", correct: false }
+                ],
+                explanation: "La vassalité est un contrat réciproque : le vassal doit aide (militaire et financière) et conseil ; le suzerain doit protection et octroi d'un fief."
+            },
+            {
+                question: "Quels sont les trois ordres de la société médiévale ?",
+                answers: [
+                    { text: "Riches, moyens, pauvres", correct: false },
+                    { text: "Nobles, bourgeois, paysans", correct: false },
+                    { text: "Ceux qui prient, ceux qui combattent, ceux qui travaillent", correct: true },
+                    { text: "Le roi, les seigneurs, les serfs", correct: false }
+                ],
+                explanation: "La société médiévale se divise en trois ordres : le clergé (oratores - ceux qui prient), la noblesse (bellatores - ceux qui combattent) et les paysans (laboratores - ceux qui travaillent)."
+            },
+            {
+                question: "Qu'est-ce qu'un fief ?",
+                answers: [
+                    { text: "Un impôt dû au roi", correct: false },
+                    { text: "Une terre concédée par le suzerain à son vassal", correct: true },
+                    { text: "Une armée personnelle", correct: false },
+                    { text: "Un titre de noblesse", correct: false }
+                ],
+                explanation: "Le fief est une terre (ou parfois un droit, une charge) concédée par le suzerain à son vassal en échange de sa fidélité et de ses services. C'est le fondement matériel du lien vassalique."
+            },
+            {
+                question: "Qu'est-ce que la félonie ?",
+                answers: [
+                    { text: "Une taxe exceptionnelle", correct: false },
+                    { text: "La trahison du vassal envers son suzerain", correct: true },
+                    { text: "Une cérémonie religieuse", correct: false },
+                    { text: "Un type de tournoi", correct: false }
+                ],
+                explanation: "La félonie est la rupture du serment de fidélité par le vassal. Elle peut entraîner la confiscation du fief et des sanctions graves. C'est le crime le plus grave dans le système féodal."
+            },
+            {
+                question: "Que sont les corvées ?",
+                answers: [
+                    { text: "Des impôts en argent", correct: false },
+                    { text: "Des jours de travail gratuit dus au seigneur", correct: true },
+                    { text: "Des fêtes religieuses obligatoires", correct: false },
+                    { text: "Des services militaires", correct: false }
+                ],
+                explanation: "Les corvées sont des journées de travail gratuit que les paysans doivent effectuer sur la réserve du seigneur (ses terres personnelles). Elles pouvaient représenter plusieurs jours par semaine."
+            },
+            {
+                question: "Qu'est-ce que l'ordalie ?",
+                answers: [
+                    { text: "Un impôt seigneurial", correct: false },
+                    { text: "Un jugement de Dieu pour déterminer la culpabilité", correct: true },
+                    { text: "Une fête de village", correct: false },
+                    { text: "Un contrat de mariage", correct: false }
+                ],
+                explanation: "L'ordalie est une épreuve judiciaire (eau bouillante, fer rouge, duel) censée révéler le jugement de Dieu. Si l'accusé survit ou guérit bien, il est innocenté."
+            },
+            {
+                question: "Quelles sont les quatre occasions où le vassal doit une aide financière ?",
+                answers: [
+                    { text: "Noël, Pâques, Pentecôte, Toussaint", correct: false },
+                    { text: "Adoubement du fils, mariage de la fille, rançon, croisade", correct: true },
+                    { text: "Naissance, baptême, mariage, décès", correct: false },
+                    { text: "Guerre, paix, famine, épidémie", correct: false }
+                ],
+                explanation: "Les quatre cas d'aide féodale sont : l'adoubement du fils aîné, le mariage de la fille aînée, la rançon si le seigneur est capturé, et le départ en croisade."
+            },
+            {
+                question: "Quelle est la différence entre la réserve et les tenures ?",
+                answers: [
+                    { text: "La réserve est pour le roi, les tenures pour les seigneurs", correct: false },
+                    { text: "La réserve est exploitée par le seigneur, les tenures sont confiées aux paysans", correct: true },
+                    { text: "La réserve est en forêt, les tenures sont des champs", correct: false },
+                    { text: "Il n'y a pas de différence", correct: false }
+                ],
+                explanation: "La réserve est la partie du domaine que le seigneur exploite directement (avec les corvées des paysans). Les tenures sont les parcelles confiées aux paysans contre redevances."
+            },
+            {
+                question: "Quel devoir le vassal doit-il en plus de l'aide militaire et financière ?",
+                answers: [
+                    { text: "Le devoir de prière", correct: false },
+                    { text: "Le devoir de conseil (consilium)", correct: true },
+                    { text: "Le devoir d'enseignement", correct: false },
+                    { text: "Le devoir de commerce", correct: false }
+                ],
+                explanation: "Outre l'aide (auxilium), le vassal doit le conseil (consilium) : participer à la cour du suzerain, donner son avis sur les décisions importantes, siéger lors des jugements."
+            }
+        ];
+
+        let quizQuestions = [];
+        let currentQuizQuestion = 0;
+        let quizScore = 0;
+
+        // Fonctions utilitaires
+        function renderStatusBar() {
+            return `
+                <div class="status-bar">
+                    <div class="stat stat-loyalty">
+                        <div class="stat-label"><span class="stat-icon">👑</span> Loyauté</div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar" style="width: ${gameState.loyalty}%"></div>
+                        </div>
+                        <div class="stat-value">${gameState.loyalty}%</div>
+                    </div>
+                    <div class="stat stat-prosperity">
+                        <div class="stat-label"><span class="stat-icon">💰</span> Prospérité</div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar" style="width: ${gameState.prosperity}%"></div>
+                        </div>
+                        <div class="stat-value">${gameState.prosperity}%</div>
+                    </div>
+                    <div class="stat stat-order">
+                        <div class="stat-label"><span class="stat-icon">⚖️</span> Ordre</div>
+                        <div class="stat-bar-container">
+                            <div class="stat-bar" style="width: ${gameState.order}%"></div>
+                        </div>
+                        <div class="stat-value">${gameState.order}%</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderPlayerInfo() {
+            return `
+                <div class="player-info">
+                    <div class="player-name">⚔️ Sire ${gameState.playerName} de Valombre</div>
+                    <div class="year-display">An de grâce <span>${gameState.year}</span></div>
+                </div>
+            `;
+        }
+
+        function goToScene(sceneName) {
+            gameState.currentScene = sceneName;
+            const panel = document.getElementById('game-panel');
+            panel.innerHTML = scenes[sceneName].render();
+            if (scenes[sceneName].onEnter) {
+                scenes[sceneName].onEnter();
+            }
+        }
+
+        function setPlayerName() {
+            const input = document.getElementById('playerNameInput');
+            const name = input.value.trim();
+            if (name) {
+                gameState.playerName = name;
+                goToScene('pyramidIntro');
+            } else {
+                input.style.borderColor = 'var(--blood)';
+                input.placeholder = "Veuillez entrer un nom";
+            }
+        }
+
+        function learnTroisOrdres() {
+            gameState.knowledge.troisOrdres = true;
+            goToScene('hommageIntro');
+        }
+
+        function completeHommage() {
+            gameState.knowledge.vassalite = true;
+            showNotification("Vous êtes maintenant Seigneur de Valombre !");
+            goToScene('firstDecision');
+        }
+
+        function showNotification(message) {
+            const notif = document.createElement('div');
+            notif.className = 'notification';
+            notif.textContent = message;
+            document.body.appendChild(notif);
+            setTimeout(() => notif.remove(), 3000);
+        }
+
+        // Choix événementiels
+        function chooseOst(choice) {
+            gameState.lastChoice = choice;
+            gameState.knowledge.obligations = true;
+            
+            if (choice === 'accept') {
+                gameState.loyalty += 20;
+                gameState.prosperity -= 10;
+                gameState.order += 5;
+                // Bon choix : honore le serment, +10 net
+            } else if (choice === 'partial') {
+                gameState.loyalty -= 10;
+                gameState.prosperity += 10;
+                gameState.order += 5;
+                // Choix moyen : équilibré, +5 net
+            } else {
+                gameState.loyalty -= 30;
+                gameState.prosperity += 5;
+                // Très mauvais choix : félonie, -25 net
+            }
+            
+            clampStats();
+            goToScene('eventOstResult');
+        }
+
+        function chooseJustice(choice) {
+            gameState.lastChoice = choice;
+            
+            if (choice === 'ordalie') {
+                gameState.order += 5;
+                gameState.loyalty += 5;
+                // Choix traditionnel, neutre positif
+            } else if (choice === 'enquete') {
+                gameState.order += 15;
+                gameState.prosperity += 5;
+                // Meilleur choix : justice éclairée
+            } else {
+                gameState.order -= 10;
+                gameState.loyalty -= 5;
+                // Mauvais choix : faiblesse perçue
+            }
+            
+            clampStats();
+            goToScene('eventJusticeResult');
+        }
+
+        function chooseTaxe(choice) {
+            gameState.lastChoice = choice;
+            
+            if (choice === 'generous') {
+                gameState.loyalty += 15;
+                gameState.order -= 15;
+                gameState.prosperity -= 10;
+                // Mauvais choix global : -10 net
+            } else if (choice === 'normal') {
+                gameState.loyalty += 10;
+                gameState.prosperity -= 5;
+                // Bon choix équilibré : +5 net
+            } else {
+                gameState.loyalty -= 10;
+                gameState.prosperity += 5;
+                // Risqué mais peut payer
+            }
+            
+            clampStats();
+            goToScene('eventTaxeResult');
+        }
+
+        function chooseRevolte(choice) {
+            gameState.lastChoice = choice;
+            gameState.knowledge.seigneurie = true;
+            
+            if (choice === 'force') {
+                gameState.order += 5;
+                gameState.prosperity += 5;
+                // Maintient l'ordre mais crée du ressentiment à long terme
+            } else if (choice === 'negocier') {
+                gameState.order += 15;
+                gameState.loyalty += 5;
+                gameState.prosperity -= 5;
+                // Meilleur choix global : paix sociale durable
+            } else {
+                gameState.order -= 25;
+                gameState.prosperity -= 15;
+                // Très mauvais choix
+            }
+            
+            clampStats();
+            goToScene('eventRevolteResult');
+        }
+
+        function chooseVoisin(choice) {
+            gameState.lastChoice = choice;
+            
+            if (choice === 'payer') {
+                gameState.prosperity -= 15;
+                gameState.loyalty -= 5;
+                // Paix mais faiblesse perçue
+            } else if (choice === 'suzerain') {
+                gameState.loyalty += 15;
+                gameState.order += 5;
+                gameState.prosperity += 5;
+                // Meilleur choix : respect des institutions féodales
+            } else {
+                gameState.loyalty += 5;
+                gameState.order += 10;
+                gameState.prosperity += 5;
+                // Bon choix mais risqué (ennemi)
+            }
+            
+            clampStats();
+            goToScene('eventVoisinResult');
+        }
+
+        function chooseVisite(choice) {
+            gameState.lastChoice = choice;
+            
+            if (choice === 'fastueux') {
+                gameState.loyalty += 10;
+                gameState.prosperity -= 20;
+                gameState.order -= 10;
+                // Impressionne mais coûte cher
+            } else if (choice === 'sobre') {
+                gameState.loyalty += 10;
+                gameState.prosperity += 5;
+                gameState.order += 10;
+                // Bon choix équilibré
+            } else {
+                gameState.loyalty += 20;
+                gameState.order += 5;
+                // Meilleur choix pour la loyauté
+            }
+            
+            clampStats();
+            goToScene('eventVisiteResult');
+        }
+
+        function clampStats() {
+            gameState.loyalty = Math.max(0, Math.min(100, gameState.loyalty));
+            gameState.prosperity = Math.max(0, Math.min(100, gameState.prosperity));
+            gameState.order = Math.max(0, Math.min(100, gameState.order));
+        }
+
+        // Quiz final
+        function startQuiz() {
+            currentQuizQuestion = 0;
+            quizScore = 0;
+            
+            // Mélanger et sélectionner 6 questions aléatoires
+            const shuffled = [...allQuizQuestions].sort(() => Math.random() - 0.5);
+            quizQuestions = shuffled.slice(0, 6);
+            
+            renderQuizQuestion();
+        }
+
+        function renderQuizQuestion() {
+            const container = document.getElementById('quiz-container');
+            if (currentQuizQuestion >= quizQuestions.length) {
+                container.innerHTML = `
+                    <div style="text-align: center; padding: 20px;">
+                        <h3 style="font-family: 'Cinzel', serif; color: var(--gold-dark);">
+                            Score : ${quizScore} / ${quizQuestions.length}
+                        </h3>
+                        <p style="margin: 20px 0;">
+                            ${quizScore === quizQuestions.length ? "Parfait ! Vous maîtrisez la féodalité !" : 
+                              quizScore >= 4 ? "Très bien ! Vous avez bien compris le système féodal." :
+                              quizScore >= 3 ? "Bien joué ! Vous avez compris l'essentiel du système féodal." :
+                              "Relisez les encadrés d'information pour mieux comprendre la féodalité."}
+                        </p>
+                        <button class="start-btn" onclick="location.reload()">Rejouer</button>
+                    </div>
+                `;
+                return;
+            }
+
+            const q = quizQuestions[currentQuizQuestion];
+            container.innerHTML = `
+                <div class="quiz-progress">Question ${currentQuizQuestion + 1} / ${quizQuestions.length}</div>
+                <div class="quiz-question">${q.question}</div>
+                <div class="quiz-answers">
+                    ${q.answers.map((a, i) => `
+                        <button class="quiz-answer" onclick="checkAnswer(${i}, ${a.correct})">${a.text}</button>
+                    `).join('')}
+                </div>
+                <div class="quiz-feedback" id="quiz-feedback"></div>
+                <div class="quiz-timer" id="quiz-timer"></div>
+            `;
+        }
+
+        function checkAnswer(index, correct) {
+            const buttons = document.querySelectorAll('.quiz-answer');
+            const feedback = document.getElementById('quiz-feedback');
+            const timerDiv = document.getElementById('quiz-timer');
+            const q = quizQuestions[currentQuizQuestion];
+
+            buttons.forEach((btn, i) => {
+                btn.disabled = true;
+                if (q.answers[i].correct) {
+                    btn.classList.add('correct');
+                } else if (i === index && !correct) {
+                    btn.classList.add('incorrect');
+                }
+            });
+
+            if (correct) {
+                quizScore++;
+                feedback.innerHTML = `<strong>✓ Correct !</strong> ${q.explanation}`;
+                feedback.style.borderLeft = '4px solid var(--forest)';
+            } else {
+                feedback.innerHTML = `<strong>✗ Incorrect.</strong> ${q.explanation}`;
+                feedback.style.borderLeft = '4px solid var(--blood)';
+            }
+            feedback.style.display = 'block';
+
+            // Compte à rebours de 6 secondes
+            let countdown = 6;
+            timerDiv.innerHTML = `<span class="timer-text">Question suivante dans ${countdown}s...</span>
+                                  <div class="timer-bar"><div class="timer-progress" id="timer-progress"></div></div>`;
+            timerDiv.style.display = 'block';
+            
+            const progressBar = document.getElementById('timer-progress');
+            progressBar.style.width = '100%';
+            
+            const countdownInterval = setInterval(() => {
+                countdown--;
+                const timerText = timerDiv.querySelector('.timer-text');
+                if (timerText) {
+                    if (countdown > 0) {
+                        timerText.textContent = `Question suivante dans ${countdown}s...`;
+                    } else {
+                        timerText.textContent = `Chargement...`;
+                    }
+                }
+                if (progressBar) {
+                    progressBar.style.width = `${(countdown / 6) * 100}%`;
+                }
+            }, 1000);
+
+            setTimeout(() => {
+                clearInterval(countdownInterval);
+                currentQuizQuestion++;
+                renderQuizQuestion();
+            }, 6000);
+        }
+
+        // Initialisation
+        document.addEventListener('DOMContentLoaded', () => {
+            goToScene('start');
+        });
+
+        // Gestion de la touche Entrée pour le nom
+        document.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && gameState.currentScene === 'createCharacter') {
+                setPlayerName();
+            }
+        });
+    </script>
+</body>
+</html>
